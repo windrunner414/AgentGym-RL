@@ -52,25 +52,37 @@ if [[ "${STAGE_MODELS}" == "1" ]]; then
 fi
 
 if [[ "${STAGE_DATA}" == "1" ]]; then
+  # Pull the canonical AgentGym-RL-Data-ID dataset (all envs, train+eval splits)
+  # from the Hugging Face Hub. Files land under AgentItemId/train/ and
+  # AgentItemId/eval/ which is what the run scripts expect.
+  if [[ ! -d "${ROOT}/AgentItemId/train" ]]; then
+    echo "[data] downloading AgentGym/AgentGym-RL-Data-ID from HF Hub"
+    "${HF_CMD[@]:-hf download}" \
+      AgentGym/AgentGym-RL-Data-ID \
+      --repo-type dataset \
+      --local-dir "${ROOT}/AgentItemId"
+  else
+    echo "[data] AgentItemId/train already present, skipping HF download"
+  fi
+
+  # The scripts reference both AgentItemId/<env>_train.json (alfworld, sciworld)
+  # and AgentItemId/train/<env>_train.json (webshop). The HF dataset provides
+  # the latter; mirror to the former for the envs that need it.
   for env in ${ENVS}; do
-    case "${env}" in
-      webshop)
-        echo "[data] running scripts/prepare_webshop_splits.py"
-        python "${ROOT}/scripts/prepare_webshop_splits.py"
-        ;;
-      alfworld|sciworld|babyai)
-        out="${ROOT}/AgentItemId/${env}_train.json"
-        if [[ -f "${out}" ]]; then
-          echo "[data] ${env}_train.json already present"
-          continue
-        fi
-        echo "[data] ${env}: no automated prep script available on this fork."
-        echo "       Drop ${env}_train.json into ${ROOT}/AgentItemId/ before sbatch."
-        echo "       Source: copy from the team's GRPO baseline run dir, or rebuild from the matching AgentGym agentenv package."
-        echo "       The trainer will exit early if this file is missing."
-        ;;
-    esac
+    src="${ROOT}/AgentItemId/train/${env}_train.json"
+    dst="${ROOT}/AgentItemId/${env}_train.json"
+    if [[ -f "${src}" && ! -f "${dst}" ]]; then
+      ln -sf "train/${env}_train.json" "${dst}"
+      echo "[data] linked ${dst} -> train/${env}_train.json"
+    fi
   done
+
+  # Webshop uses official human goals split builder — overwrite the HF copy
+  # with the deterministic official 12087-goal split the team uses.
+  if [[ " ${ENVS} " == *" webshop "* ]]; then
+    echo "[data] (re)building webshop official splits via prepare_webshop_splits.py"
+    python "${ROOT}/scripts/prepare_webshop_splits.py"
+  fi
 fi
 
 echo
