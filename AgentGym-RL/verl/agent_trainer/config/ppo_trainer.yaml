@@ -98,6 +98,10 @@ actor_rollout_ref:
     n: 1 # > 1 for grpo
     send_interval: 1 # # interval when sending request
     rollout_log_dir: null # Directory for storing rollout trajectories.
+    # Reward shaping for AgentGym envs (mirrors the team's 0424 fork keys).
+    reward_mode: score          # `score` (env-provided) or `orm_binary` (success/0)
+    orm_success_score: 100.0    # value for success when reward_mode=orm_binary
+    pad_to_max_response_length: True
 
 critic:
   rollout_n: ${actor_rollout_ref.rollout.n}
