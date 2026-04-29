@@ -174,7 +174,8 @@ exec env \
     algorithm.empg.enable="${EMPG_ENABLE_VALUE}" \
     algorithm.empg.k="${EMPG_K}" \
     algorithm.empg.k_f="${EMPG_KF}" \
-    algorithm.empg.zeta="${EMPG_ZETA}" \    actor_rollout_ref.actor.store_old_entropy=True \
+    algorithm.empg.zeta="${EMPG_ZETA}" \
+    actor_rollout_ref.actor.store_old_entropy=True \
     trainer.project_name="${PROJECT_NAME}" \
     trainer.experiment_name="${EXP_NAME}" \
     trainer.default_local_dir="${CKPT_DIR}" \
