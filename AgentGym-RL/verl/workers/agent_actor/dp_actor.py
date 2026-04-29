@@ -150,8 +150,9 @@ class DataParallelPPOActor(BasePPOActor):
         self.actor_optimizer.step()
         return grad_norm
 
-    def compute_log_prob(self, data: DataProto) -> torch.Tensor:
-        """Compute the log probability of the responses given input_ids, attention_mask and position_ids
+    def compute_log_prob(self, data: DataProto):
+        """Compute the log probability (and optionally per-token entropy) of
+        the responses given input_ids, attention_mask and position_ids.
 
         Args:
             data (DataProto): a DataProto containing keys
@@ -165,8 +166,13 @@ class DataParallelPPOActor(BasePPOActor):
 
                 ``responses``:  tensor of shape [batch_size, response_length]. torch.int64.
 
+            ``data.meta_info['return_entropy']`` (optional, bool): when True,
+            also return per-token entropy aligned with the response tokens.
+            Used by EMPG (arXiv 2509.09265) to compute step-level entropy.
+
         Returns:
-            torch.Tensor: the log_prob tensor
+            torch.Tensor: the log_prob tensor, or
+            (log_prob, entropy) tuple when ``return_entropy`` is True.
         """
         # set to eval
         self.actor_module.eval()
@@ -174,6 +180,7 @@ class DataParallelPPOActor(BasePPOActor):
         micro_batch_size = data.meta_info['micro_batch_size']
         temperature = data.meta_info['temperature']  # temperature must be in the data.meta_info to avoid slient error
         use_dynamic_bsz = data.meta_info['use_dynamic_bsz']
+        return_entropy = data.meta_info.get('return_entropy', False)
 
         select_keys = ['responses', 'input_ids', 'attention_mask', 'position_ids']
         batch = data.select(batch_keys=select_keys).batch
@@ -186,18 +193,26 @@ class DataParallelPPOActor(BasePPOActor):
             micro_batches = batch.split(micro_batch_size)
 
         log_probs_lst = []
+        entropy_lst = []
         for micro_batch in micro_batches:
             with torch.no_grad():
-                _, log_probs = self._forward_micro_batch(micro_batch, temperature=temperature)
+                entropy, log_probs = self._forward_micro_batch(micro_batch, temperature=temperature)
             log_probs_lst.append(log_probs)
+            if return_entropy:
+                entropy_lst.append(entropy)
         log_probs = torch.concat(log_probs_lst, dim=0)
+        entropies = torch.concat(entropy_lst, dim=0) if return_entropy else None
 
         if use_dynamic_bsz:
             indices = list(itertools.chain.from_iterable(indices))
             assert len(indices) == log_probs.size(0), f"{len(indices)} vs. {log_probs.size()}"
             revert_indices = torch.tensor(get_reverse_idx(indices), dtype=torch.long)
             log_probs = log_probs[revert_indices]
+            if entropies is not None:
+                entropies = entropies[revert_indices]
 
+        if return_entropy:
+            return log_probs, entropies
         return log_probs
 
     def update_policy(self, data: DataProto):

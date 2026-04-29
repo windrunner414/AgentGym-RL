@@ -32,6 +32,7 @@ from verl.single_controller.base import Worker
 from verl.single_controller.ray import RayResourcePool, RayWorkerGroup, RayClassWithInitArgs
 from verl.single_controller.ray.base import create_colocated_worker_cls
 from verl.agent_trainer.ppo import core_algos
+from verl.agent_trainer.ppo.empg import EMPGConfig, apply_empg_modulation, empg_config_from_omega
 from verl.utils.seqlen_balancing import get_seqlen_balanced_partitions, log_seqlen_unbalance
 from verl.utils.checkpoint.checkpoint_manager import find_latest_ckpt_path
 from verl.utils.agent_dataset.rl_dataset import RLHFDataset, collate_fn
@@ -134,7 +135,16 @@ def apply_kl_penalty(data: DataProto, kl_ctrl: core_algos.AdaptiveKLController, 
     return data, metrics
 
 
-def compute_advantage(data: DataProto, adv_estimator, gamma=1.0, lam=1.0, num_repeat=1):
+def compute_advantage(data: DataProto, adv_estimator, gamma=1.0, lam=1.0, num_repeat=1,
+                      empg_cfg: EMPGConfig = None):
+    """Compute advantages for the configured estimator and optionally
+    re-calibrate them via EMPG (arXiv 2509.09265).
+
+    EMPG runs *after* the base estimator and only when ``empg_cfg.enable`` is
+    True. It needs ``responses`` and ``old_entropy`` already present on
+    ``data.batch`` — both are populated during the rollout / log-prob recompute
+    stages of the trainer.
+    """
     # prepare response group
     # TODO: add other ways to estimate advantages
     if adv_estimator == 'gae':
@@ -188,6 +198,21 @@ def compute_advantage(data: DataProto, adv_estimator, gamma=1.0, lam=1.0, num_re
         data.batch['returns'] = returns
     else:
         raise NotImplementedError
+
+    if empg_cfg is not None and empg_cfg.enable:
+        if 'old_entropy' not in data.batch:
+            raise RuntimeError(
+                "EMPG is enabled but 'old_entropy' is missing from the batch. "
+                "Make sure actor_rollout_ref.actor.store_old_entropy=True so the "
+                "log-prob recompute step writes per-token entropies."
+            )
+        data.batch['advantages'] = apply_empg_modulation(
+            advantages=data.batch['advantages'],
+            responses=data.batch['responses'],
+            old_entropy=data.batch['old_entropy'],
+            response_mask=data.batch['response_mask'],
+            cfg=empg_cfg,
+        )
     return data
 
 
@@ -392,6 +417,10 @@ class RayPPOTrainer(object):
 
         self.tokenizer = tokenizer
         self.config = config
+
+        # EMPG (arXiv 2509.09265) advantage modulator. Disabled by default;
+        # gated by `algorithm.empg.enable` in the trainer YAML.
+        self.empg_cfg = empg_config_from_omega(config.algorithm, tokenizer)
 
         self.hybrid_engine = config.actor_rollout_ref.hybrid_engine
         assert self.hybrid_engine, 'Currently, only support hybrid engine'
@@ -628,10 +657,12 @@ class RayPPOTrainer(object):
 
         actor_remote_path = None if self.config.trainer.default_hdfs_dir is None else os.path.join(
             self.config.trainer.default_hdfs_dir, f'global_step_{self.global_steps}', 'actor')
+        max_ckpt_to_keep = self.config.trainer.get('max_local_ckpt_to_keep', None)
         self.actor_rollout_wg.save_checkpoint(actor_local_path,
                                               actor_remote_path,
                                               self.global_steps,
-                                              remove_previous_ckpt=self.config.trainer.remove_previous_ckpt_in_save)
+                                              remove_previous_ckpt=self.config.trainer.remove_previous_ckpt_in_save,
+                                              max_ckpt_to_keep=max_ckpt_to_keep)
 
         if self.use_critic:
             critic_local_path = os.path.join(local_global_step_folder, 'critic')
@@ -640,7 +671,8 @@ class RayPPOTrainer(object):
             self.critic_wg.save_checkpoint(critic_local_path,
                                            critic_remote_path,
                                            self.global_steps,
-                                           remove_previous_ckpt=self.config.trainer.remove_previous_ckpt_in_save)
+                                           remove_previous_ckpt=self.config.trainer.remove_previous_ckpt_in_save,
+                                           max_ckpt_to_keep=max_ckpt_to_keep)
 
         # save dataloader
         dataloader_local_path = os.path.join(local_global_step_folder, 'data.pt')
@@ -843,7 +875,8 @@ class RayPPOTrainer(object):
                                                   adv_estimator=self.config.algorithm.adv_estimator,
                                                   gamma=self.config.algorithm.gamma,
                                                   lam=self.config.algorithm.lam,
-                                                  num_repeat=self.config.actor_rollout_ref.rollout.n)
+                                                  num_repeat=self.config.actor_rollout_ref.rollout.n,
+                                                  empg_cfg=self.empg_cfg)
 
                     # update critic
                     if self.use_critic:

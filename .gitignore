@@ -1,0 +1,29 @@
+# Generated / runtime artifacts
+checkpoints/
+runlogs/
+models/
+AgentItemId/
+wandb/
+.cache/
+*.log
+*.pem
+*.lock
+
+# Secrets — defense in depth; canonical location is $XDG_CONFIG_HOME/wandb/empg.env
+*.env
+wandb_secrets*
+.wandbrc
+.netrc
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.python-version
+
+# Editor
+.vscode/
+.idea/
+*.swp
+.DS_Store

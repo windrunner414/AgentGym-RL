@@ -484,12 +484,23 @@ class ActorRolloutRefWorker(Worker):
         data.meta_info['max_token_len'] = self.config.rollout.log_prob_max_token_len_per_gpu
         data.meta_info['use_dynamic_bsz'] = self.config.rollout.log_prob_use_dynamic_bsz
         data.meta_info['temperature'] = self.config.rollout.temperature
+        # EMPG (arXiv 2509.09265) needs per-token entropy of the rollout policy.
+        # Toggled via actor config flag; downstream advantage modulation looks
+        # for `old_entropy` on the batch.
+        return_entropy = bool(self.config.actor.get('store_old_entropy', False))
+        data.meta_info['return_entropy'] = return_entropy
         # perform recompute log_prob
         with self.ulysses_sharding_manager:
             data = self.ulysses_sharding_manager.preprocess_data(data)
             output = self.actor.compute_log_prob(data=data)
-            output = DataProto.from_dict(tensors={'old_log_probs': output},
-                                         meta_info={'temperature': self.config.rollout.temperature})
+            if return_entropy:
+                old_log_probs, old_entropy = output
+                output = DataProto.from_dict(
+                    tensors={'old_log_probs': old_log_probs, 'old_entropy': old_entropy},
+                    meta_info={'temperature': self.config.rollout.temperature})
+            else:
+                output = DataProto.from_dict(tensors={'old_log_probs': output},
+                                             meta_info={'temperature': self.config.rollout.temperature})
             output = self.ulysses_sharding_manager.postprocess_data(output)
 
         output = output.to('cpu')
@@ -536,7 +547,12 @@ class ActorRolloutRefWorker(Worker):
         return output
 
     @register(dispatch_mode=Dispatch.ONE_TO_ALL)
-    def save_checkpoint(self, local_path, hdfs_path=None, global_step=0, remove_previous_ckpt=False):
+    def save_checkpoint(self,
+                        local_path,
+                        hdfs_path=None,
+                        global_step=0,
+                        remove_previous_ckpt=False,
+                        max_ckpt_to_keep=None):
         # only support save and load ckpt for actor
         assert self._is_actor
         import torch
@@ -548,7 +564,8 @@ class ActorRolloutRefWorker(Worker):
         self.checkpoint_manager.save_checkpoint(local_path=local_path,
                                                 hdfs_path=hdfs_path,
                                                 global_step=global_step,
-                                                remove_previous_ckpt=remove_previous_ckpt)
+                                                remove_previous_ckpt=remove_previous_ckpt,
+                                                max_ckpt_to_keep=max_ckpt_to_keep)
 
         torch.distributed.barrier()
         if self._is_offload_param:
@@ -815,7 +832,12 @@ class CriticWorker(Worker):
         return output
 
     @register(dispatch_mode=Dispatch.ONE_TO_ALL)
-    def save_checkpoint(self, local_path, hdfs_path=None, global_step=0, remove_previous_ckpt=False):
+    def save_checkpoint(self,
+                        local_path,
+                        hdfs_path=None,
+                        global_step=0,
+                        remove_previous_ckpt=False,
+                        max_ckpt_to_keep=None):
         import torch
         if self._is_offload_param:
             load_fsdp_param_and_grad(module=self.critic_module,
@@ -825,7 +847,8 @@ class CriticWorker(Worker):
         self.checkpoint_manager.save_checkpoint(local_path=local_path,
                                                 hdfs_path=hdfs_path,
                                                 global_step=global_step,
-                                                remove_previous_ckpt=remove_previous_ckpt)
+                                                remove_previous_ckpt=remove_previous_ckpt,
+                                                max_ckpt_to_keep=max_ckpt_to_keep)
 
         torch.distributed.barrier()
         if self._is_offload_param:
