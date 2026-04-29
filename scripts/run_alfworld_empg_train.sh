@@ -164,7 +164,7 @@ exec env \
     actor_rollout_ref.rollout.max_tokens="${MAX_TOKENS_PER_TURN}" \
     actor_rollout_ref.rollout.reward_mode="${REWARD_MODE}" \
     actor_rollout_ref.rollout.orm_success_score="${ORM_SUCCESS_SCORE}" \
-    +actor_rollout_ref.rollout.pad_to_max_response_length="${PAD_TO_MAX_RESPONSE_LENGTH_VALUE}" \
+    actor_rollout_ref.rollout.pad_to_max_response_length="${PAD_TO_MAX_RESPONSE_LENGTH_VALUE}" \
     actor_rollout_ref.rollout.max_num_batched_tokens=16384 \
     actor_rollout_ref.rollout.max_num_seqs=128 \
     actor_rollout_ref.rollout.tensor_model_parallel_size=1 \
