@@ -21,6 +21,11 @@ fi
 # shellcheck disable=SC1091
 source "${CONDA_ROOT}/etc/profile.d/conda.sh"
 
+# Accept Anaconda ToS for the default channels (required by recent conda
+# versions before the first `conda create`). Idempotent.
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main 2>/dev/null || true
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r    2>/dev/null || true
+
 # ---------- 1. Trainer env ----------
 TRAIN_ENV="${TRAIN_ENV_NAME:-agentgym-rl}"
 if ! conda env list | grep -qE "^${TRAIN_ENV}\b"; then
