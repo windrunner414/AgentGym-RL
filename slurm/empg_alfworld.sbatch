@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=empg_alfworld
 #SBATCH --partition=cs321m
+#SBATCH --account=cs321m
+#SBATCH --qos=cs321m
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:8
 #SBATCH --cpus-per-task=64
