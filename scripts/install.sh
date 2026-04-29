@@ -97,9 +97,24 @@ for env in alfworld sciworld webshop babyai; do
   fi
   conda activate "${envname}"
   pip install --upgrade pip
+
+  # Per-env pre-install fixes — resolve dep traps that the upstream setup.sh
+  # scripts don't pin tightly enough for headless installs.
+  case "${env}" in
+    alfworld)
+      # Modern spacy / thinc require Python>=3.10; alfworld is on Python 3.9
+      # and pulls spacy via jericho. Pin to a pre-3.8 spacy line.
+      pip install "spacy>=3.4,<3.8" "thinc>=8.0,<8.3"
+      ;;
+  esac
+
   pip install -e "${pkgdir}"
+
+  # The agentenv setup.sh scripts assume `cd ${pkgdir}` and a non-interactive
+  # shell. Run them from inside the package dir with `pip --yes` semantics.
   if [[ -f "${pkgdir}/setup.sh" ]]; then
-    bash "${pkgdir}/setup.sh" || echo "[${env}] setup.sh failed (non-fatal — re-run manually if needed)"
+    (cd "${pkgdir}" && PIP_YES=1 PIP_DISABLE_PIP_VERSION_CHECK=1 bash setup.sh) \
+      || echo "[${env}] setup.sh failed (non-fatal — re-run manually if needed)"
   fi
   conda deactivate
 done
