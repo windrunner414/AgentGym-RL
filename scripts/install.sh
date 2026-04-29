@@ -56,7 +56,11 @@ pip install \
   filelock \
   codetiming \
   omegaconf
-pip install flash-attn==2.6.3 --no-build-isolation
+# flash-attn: install from a prebuilt wheel (no CUDA toolkit on cs321m, so a
+# from-source build via --no-build-isolation aborts on missing CUDA_HOME).
+# Wheel URL targets torch 2.4 + cu12 + py310 + cxx11abiFALSE (PyPI torch ABI).
+FLASH_ATTN_WHEEL="${FLASH_ATTN_WHEEL:-https://github.com/Dao-AILab/flash-attention/releases/download/v2.6.3/flash_attn-2.6.3+cu123torch2.4cxx11abiFALSE-cp310-cp310-linux_x86_64.whl}"
+pip install "${FLASH_ATTN_WHEEL}"
 
 # Trainer package itself (in-place, so edits in verl/ take effect)
 pip install -e "${ROOT}/AgentGym-RL"
