@@ -15,7 +15,7 @@
 #   sbatch --export=ALL,CKPT_ROOT=$ROOT/checkpoints/<EXP>,CKPT_STEPS="100 150" \
 #          slurm/eval_alfworld.sbatch
 
-ROOT="${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+ROOT="${ROOT:-${HOME}/AgentGym-RL-EMPG}"
 source "${ROOT}/slurm/_common.sh"
 
 ENV_SVC_ENV="${ENV_SVC_ENV:-agentenv-alfworld}"

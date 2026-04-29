@@ -13,7 +13,7 @@
 
 # Override these on `sbatch --export=ALL,EXP_NAME=...` to keep `EXP_NAME` stable
 # across chained jobs (so `trainer.resume_mode=auto` finds the previous ckpt).
-ROOT="${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+ROOT="${ROOT:-${HOME}/AgentGym-RL-EMPG}"
 source "${ROOT}/slurm/_common.sh"
 
 ENV_SVC_ENV="${ENV_SVC_ENV:-agentenv-alfworld}"

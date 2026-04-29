@@ -11,7 +11,7 @@
 #SBATCH --output=runlogs/%x_%j.out
 #SBATCH --error=runlogs/%x_%j.err
 
-ROOT="${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+ROOT="${ROOT:-${HOME}/AgentGym-RL-EMPG}"
 source "${ROOT}/slurm/_common.sh"
 
 ENV_SVC_ENV="${ENV_SVC_ENV:-agentenv-sciworld}"
