@@ -62,7 +62,7 @@ EXP_NAME="${EXP_NAME:-sciworld_empg_$(basename "${MODEL_PATH}")_$(date -u +%Y%m%
 CKPT_DIR="${CKPT_DIR:-${ROOT}/checkpoints/${EXP_NAME}}"
 RUN_DIR="${RUN_DIR:-${ROOT}/runlogs/${EXP_NAME}}"
 ROLLOUT_LOG_DIR="${ROLLOUT_LOG_DIR:-${RUN_DIR}/rollout_logs}"
-TRAIN_FILE="${TRAIN_FILE:-${ROOT}/AgentItemId/sciworld_train.json}"
+TRAIN_FILE="${TRAIN_FILE:-${ROOT}/AgentItemId/train/sciworld_train.json}"
 LOG_PATH="${LOG_PATH:-}"
 
 mkdir -p "${CKPT_DIR}" "${RUN_DIR}" "${ROLLOUT_LOG_DIR}"
