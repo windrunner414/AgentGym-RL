@@ -131,6 +131,37 @@ class vLLMRollout(BaseRollout):
 
         self.tokenizer = tokenizer
 
+        # Reward shaping mode (ported from 0424 fork). `score` returns the
+        # env's continuous task score; `orm_binary` collapses to 0 or 1 (success).
+        self.reward_mode = str(self.config.get('reward_mode', 'score')).lower()
+        self.orm_success_score = float(self.config.get('orm_success_score', 100.0))
+        valid_reward_modes = {"score", "orm_binary"}
+        if self.reward_mode not in valid_reward_modes:
+            raise ValueError(
+                f"Unsupported reward_mode={self.reward_mode}. "
+                f"Expected one of {sorted(valid_reward_modes)}"
+            )
+        print(
+            f"rollout reward mode: {self.reward_mode} "
+            f"(orm_success_score={self.orm_success_score})"
+        )
+
+    def _shape_task_reward(self, task_score: float, task_done: bool, task_name: str = "") -> float:
+        """Map raw env score to trajectory reward based on `reward_mode`.
+
+        - `score`: identity (use the env's continuous task score).
+        - `orm_binary`: success-only. ALFWorld already returns 0/1 (`info["won"]`),
+          so a >=1 task_score is success. For other envs the env may return a
+          continuous score that crosses `orm_success_score` on success — gate on
+          `task_done` AND score >= threshold.
+        """
+        if self.reward_mode == "score":
+            return float(task_score)
+        if self.reward_mode == "orm_binary":
+            if str(task_name).lower() == "alfworld":
+                return 1.0 if float(task_score) >= 1.0 else 0.0
+            return 1.0 if bool(task_done) and float(task_score) >= self.orm_success_score else 0.0
+        raise ValueError(f"Unsupported reward_mode={self.reward_mode}")
 
     @contextmanager
     def update_sampling_params(self, **kwargs):
@@ -289,7 +320,11 @@ class vLLMRollout(BaseRollout):
             response_attention_mask.append(torch.tensor(rollout_handler.response_attention_mask, dtype=torch.int, device=cur_device))
             response_position_ids.append(torch.tensor(rollout_handler.response_position_ids, dtype=torch.int, device=cur_device))
             response_loss_mask.append(torch.tensor(rollout_handler.response_loss_mask, dtype=torch.int, device=cur_device))
-            scores.append(rollout_handler.score)
+            scores.append(self._shape_task_reward(
+                task_score=rollout_handler.score,
+                task_done=rollout_handler.done,
+                task_name=rollout_handler.task_name,
+            ))
             messages.append(rollout_handler.messages)
         
         # pad to length
