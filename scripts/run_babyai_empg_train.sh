@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TRAIN_CODE_DIR="${ROOT}/AgentGym-RL"
 CONDA_SH="${CONDA_SH:-${HOME}/miniconda3/etc/profile.d/conda.sh}"
 TRAIN_ENV="${TRAIN_ENV:-agentgym-rl}"
-MODEL_PATH="${MODEL_PATH:-${ROOT}/models/Qwen2.5-7B-Instruct}"
+MODEL_PATH="${MODEL_PATH:-${ROOT}/models/Qwen2.5-3B-Instruct}"
 TASK_NAME="babyai"
 
 ENV_ADDR="${ENV_ADDR:-http://127.0.0.1:36005}"
