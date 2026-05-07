@@ -22,7 +22,8 @@ WANDB_MODE="${WANDB_MODE:-offline}"
 WANDB_ENTITY="${WANDB_ENTITY:-}"
 PROJECT_NAME="${PROJECT_NAME:-EMPG_sciworld}"
 
-KL_COEF="${KL_COEF:-0.001}"
+KL_COEF="${KL_COEF:-0.01}"
+ENTROPY_COEF="${ENTROPY_COEF:-0.001}"
 POLICY_LR="${POLICY_LR:-1e-6}"
 ROLLOUT_N="${ROLLOUT_N:-8}"
 TRAIN_BATCH_SIZE="${TRAIN_BATCH_SIZE:-16}"
@@ -37,7 +38,7 @@ MAX_RESPONSE_LENGTH="${MAX_RESPONSE_LENGTH:-4096}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-16384}"
 MAX_TOKENS_PER_TURN="${MAX_TOKENS_PER_TURN:-200}"
 ROLLOUT_GPU_MEMORY_UTILIZATION="${ROLLOUT_GPU_MEMORY_UTILIZATION:-0.70}"
-REWARD_MODE="${REWARD_MODE:-score}"
+REWARD_MODE="${REWARD_MODE:-orm_binary}"
 ORM_SUCCESS_SCORE="${ORM_SUCCESS_SCORE:-100.0}"
 PAD_TO_MAX_RESPONSE_LENGTH="${PAD_TO_MAX_RESPONSE_LENGTH:-1}"
 SAVE_FREQ="${SAVE_FREQ:-50}"
@@ -147,6 +148,7 @@ exec env \
     actor_rollout_ref.actor.use_kl_loss=True \
     actor_rollout_ref.actor.kl_loss_coef="${KL_COEF}" \
     actor_rollout_ref.actor.kl_loss_type=low_var_kl \
+    actor_rollout_ref.actor.entropy_coeff="${ENTROPY_COEF}" \
     actor_rollout_ref.actor.ppo_epochs="${PPO_EPOCHS}" \
     actor_rollout_ref.actor.optim.lr="${POLICY_LR}" \
     actor_rollout_ref.actor.ppo_mini_batch_size="${PPO_MINI_BATCH_SIZE}" \
